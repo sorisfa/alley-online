@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>아침 골목 작전: 대전 접속 시험</title>
+<style>
+body{margin:0;min-height:100vh;background:linear-gradient(#6fb8ee,#ffe9b8);font-family:sans-serif;color:#123}
+main{max-width:640px;margin:auto;padding:20px}
+h1{text-align:center}
+section{background:#fffd;border-radius:12px;padding:16px;margin-bottom:12px}
+input,select,button{font:inherit;padding:9px 12px;border-radius:8px;border:1px solid #89a}
+button{cursor:pointer;background:#ffd23f;border:0}
+button:disabled{opacity:.4;cursor:default}
+#teams{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.team{border-radius:10px;padding:10px;color:#fff}
+.blue{background:#1f6fd1}.red{background:#c93b3b}
+.team li{margin:6px 0}
+#code{font-size:30px;letter-spacing:4px;user-select:all}
+#status{min-height:1.4em;text-align:center;font-weight:bold}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>아침 골목 작전 3:3</h1>
+<p id="status"></p>
+<section id="home">
+  <p><label>닉네임 <input id="name" maxlength="10"></label></p>
+  <p><button id="create">방 만들기</button></p>
+  <p><input id="join-code" maxlength="5" placeholder="방 코드 5자리"> <button id="join">참가하기</button></p>
+</section>
+<div id="lobby" hidden>
+  <section>방 코드 <b id="code"></b><br><span id="net"></span></section>
+  <section id="teams"></section>
+  <section>
+    <label>모드 <select id="mode"><option value="bomb">폭탄 설치</option><option value="dm">데스매치</option></select></label>
+    <label>무대 <select id="stage"><option value="0">사막 유적</option><option value="1">설원 기지</option><option value="2">항구 부두</option></select></label>
+    <label>AI <select id="level"><option>easy</option><option selected>medium</option><option>hard</option><option>very hard</option></select></label>
+    <p><button id="start">시작 시험</button> <button id="leave">나가기</button></p>
+  </section>
+</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="net.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+(function () {
+  const $ = id => document.getElementById(id);
+  const el = (tag, text) => { const e = document.createElement(tag); e.textContent = text; return e; };
+  const status = text => { $('status').textContent = text; };
+  const busy = on => { $('create').disabled = $('join').disabled = on; };
+  if (!window.Peer) { status('PeerJS를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.'); busy(true); return; }
+
+  const net = Net.create(window.Peer, {
+    lobby(state, myId, isHost) {
+      $('home').hidden = true;
+      $('lobby').hidden = false;
+      $('code').textContent = state.code;
+      ['mode', 'stage', 'level'].forEach(k => { $(k).value = state[k]; $(k).disabled = !isHost; });
+      $('start').hidden = !isHost;
+      const me = state.players.find(p => p.id === myId);
+      $('teams').replaceChildren(...['blue', 'red'].map(team => {
+        const box = el('div', ''), list = document.createElement('ul');
+        box.className = 'team ' + team;
+        const members = state.players.filter(p => p.team === team);
+        members.forEach(p => list.append(el('li', p.name + (p.id === myId ? ' (나)' : '') + (p.ping ? ` ${p.ping}ms` : ''))));
+        for (let i = members.length; i < 3; i++) list.append(el('li', 'AI'));
+        const b = el('button', '이 팀으로');
+        b.disabled = !me || me.team === team || members.length >= 3;
+        b.onclick = () => net.team(team);
+        box.append(el('b', team === 'blue' ? '파랑 팀' : '빨강 팀'), list, b);
+        return box;
+      }));
+      if (!isHost) net.route().then(r => { $('net').textContent = r; });
+      else $('net').textContent = '내가 방장이에요. 이 창을 닫으면 방이 사라져요.';
+      status(`접속 ${state.players.length}명`);
+    },
+    start(roster) {
+      const line = team => roster.filter(p => p.team === team).map(p => p.name).join(', ');
+      status(`시작 신호 도착! 파랑: ${line('blue')} / 빨강: ${line('red')}`);
+    },
+    warn: status,
+    closed(message) {
+      $('home').hidden = false;
+      $('lobby').hidden = true;
+      busy(false);
+      status(message);
+    }
+  });
+  const name = () => $('name').value;
+  $('create').onclick = () => { busy(true); status('방을 만드는 중…'); net.host(name()); };
+  $('join').onclick = () => {
+    const code = $('join-code').value.trim();
+    if (code.length !== 5) return status('방 코드 5자리를 입력해 주세요.');
+    busy(true); status('접속 중…'); net.join(name(), code);
+  };
+  $('leave').onclick = () => net.leave();
+  $('start').onclick = () => net.start();
+  ['mode', 'stage', 'level'].forEach(k => { $(k).onchange = e => net.setting(k, e.target.value); });
+  addEventListener('pagehide', () => net.leave());
+})();
