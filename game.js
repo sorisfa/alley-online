@@ -109,14 +109,14 @@ const Game = (() => {
     alive = !!me[6];
     if (me[8] !== life) {
       life = me[8]; pos.set(me[0], 0, me[2]); yaw = me[3]; pitch = vy = 0; slot = 0; draw = .35;
-      weapons.forEach(w => w.ammo = w.max); reloading = 0; qcd = slowT = blindT = 0; if (proj) { scene.remove(proj.m); proj = null; } gauge = 100; slideT = slideCd = 0; window.boost = false; window.casting = 0;
+      weapons.forEach(w => w.ammo = w.max); reloading = 0; qcd = slowT = blindT = 0; if (proj) { drop(proj.m); proj = null; } gauge = 100; slideT = slideCd = 0; window.boost = false; window.casting = 0;
     }
     if (s.bomb && !bombMesh) {
       bombMesh = new T.Group(); box(bombMesh, .6, .25, .4, 0x394048, 0, .13, 0);
       const lamp = glow(new T.SphereGeometry(.1), 0xff2020); lamp.position.y = .34; bombMesh.add(lamp); bombMesh.userData.lamp = lamp;
       const ring = glow(new T.RingGeometry(Rules.BLAST - .3, Rules.BLAST, 72), 0xff2020, .8); ring.rotation.x = -Math.PI / 2; ring.position.y = .08; bombMesh.add(ring);
       bombMesh.position.set(s.bomb.x, s.bomb.y, s.bomb.z); scene.add(bombMesh); beep = -1;
-    } else if (!s.bomb && bombMesh) { scene.remove(bombMesh); bombMesh = null; }
+    } else if (!s.bomb && bombMesh) { drop(bombMesh); bombMesh = null; }
     if (s.bomb && s.time !== beep) { beep = s.time; snd(1500, .09); }
     const job = [s.plant, s.defuse].find(j => j && j.id === myId);
     window.plant = job ? job.p + .01 : 0;
@@ -145,7 +145,7 @@ const Game = (() => {
     const h = eye.intersectObjects(walls)[0];
     if (!h && m.position.y > .1 && Math.abs(m.position.x) < 30 && Math.abs(m.position.z) < 30) return m.position.add(step);
     const q = h ? h.point.clone().addScaledVector(v.clone().normalize(), -.3) : m.position;
-    toHost({ type: 'q', x: q.x, z: q.z }); scene.remove(m); proj = null;
+    toHost({ type: 'q', x: q.x, z: q.z }); drop(m); proj = null;
   }
 
   function reload() { const w = cur(); if (w.max && w.ammo < w.max && reloading <= 0) { reloading = w.rt; zoom = false; snd(300, .15); } }
@@ -251,7 +251,7 @@ const Game = (() => {
       pose(u, dt, moving, !moving || sp < 3, sp, d[4] > .5, now / 1000);
       if (moving && sp > 2 && (u.step -= dt) < 0) { u.step = .38; foot(c); }
     }
-    for (let i = fx.length - 1; i >= 0; i--) if ((fx[i][1] -= dt) <= 0) { scene.remove(fx[i][0]); fx.splice(i, 1); }
+    for (let i = fx.length - 1; i >= 0; i--) if ((fx[i][1] -= dt) <= 0) { drop(fx[i][0]); fx.splice(i, 1); }
     if (snow) { const a = snow.geometry.attributes.position; for (let i = 0; i < a.count; i++) { const y = a.getY(i) - dt * 1.5; a.setY(i, y < 0 ? 15 : y); } a.needsUpdate = true; }
 
     shake *= Math.pow(.002, dt * 2); rec *= Math.pow(.02, dt * (keys.Fire ? .5 : 2));
@@ -317,8 +317,8 @@ const Game = (() => {
     prim = prim ?? 6; side = side ?? 0; slot = 0; yaw = pitch = vy = crouch = cd = draw = reloading = kick = swing = combo = trick = bob = shake = burst = hurtT = dirT = msgT = sent = 0;
     zoom = stab = false; rec = 0; grounded = true; dirFrom = [0, 0]; clear();
     load(+options.state.stage); mode = options.state.mode; spec = 0; watching = null;
-    if (bombMesh) scene.remove(bombMesh); bombMesh = null;
-    Object.values(chars).forEach(c => scene.remove(c)); chars = {};
+    if (bombMesh) drop(bombMesh); bombMesh = null;
+    Object.values(chars).forEach(c => drop(c)); chars = {};
     roster.forEach((r, n) => {
       if (r.id === myId) return;
       const c = makeChar(n, r.team === 'blue' ? 0x2f7fe0 : 0xd9363e, r.team === 'blue' ? 0x1f5cab : 0xa8242b);
@@ -327,7 +327,7 @@ const Game = (() => {
       chars[r.id] = c;
     });
     $('game').hidden = false; menu(true); $('close').textContent = '무기 선택 완료';
-    $('feed').replaceChildren(); fx.splice(0).forEach(f => scene.remove(f[0])); if (proj) { scene.remove(proj.m); proj = null; }
+    $('feed').replaceChildren(); fx.splice(0).forEach(f => drop(f[0])); if (proj) { drop(proj.m); proj = null; }
     ren.setSize(innerWidth, innerHeight);
     if (isHost) {
       rules = Rules.create({ roster, guns: weapons.map(w => ({ rate: w.rate, dmg: w.dmg, n: w.n })), los, emit, mode, stage: +options.state.stage });
@@ -365,6 +365,11 @@ const Game = (() => {
     menu(false); lock();
   };
   addEventListener('resize', () => { for (const c of [cam, vc]) { c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); } ren.setSize(innerWidth, innerHeight); });
+  /* 그래픽 장치가 끊기면 까만 화면 대신 안내를 띄움 */
+  if (ren.domElement.addEventListener) {
+    ren.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); $('lost').hidden = false; console.error('CloBomb: 그래픽 연결 끊김', new Date().toLocaleTimeString()); });
+    ren.domElement.addEventListener('webglcontextrestored', () => { $('lost').hidden = true; });
+  }
   requestAnimationFrame(loop);
 
   return { start, stop, fromClient, handle, leave: id => rules && rules.leave(id), get active() { return active; }, press };

@@ -9,3 +9,7 @@ const lam=c=>new T.MeshLambertMaterial({color:c});
 const box=(p,w,h,d,c,x,y,z)=>{const o=new T.Mesh(new T.BoxGeometry(w,h,d),lam(c));o.position.set(x,y,z);p.add(o);return o};
 const glow=(geo,c,o=1)=>new T.Mesh(geo,new T.MeshBasicMaterial({color:c,transparent:o<1,opacity:o,side:T.DoubleSide}));
 
+
+/* 장면에서 뺄 때 그래픽 메모리도 함께 비움 */
+function release(o){o.traverse(m=>{if(m.geometry)m.geometry.dispose();[].concat(m.material||[]).forEach(t=>{if(t.map)t.map.dispose();t.dispose()})})}
+function drop(o){scene.remove(o);release(o)}

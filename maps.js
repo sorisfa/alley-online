@@ -51,7 +51,7 @@ function tree(st,x,z){if(st===0){let px=x;for(let i=0;i<7;i++){px=x+i*i*.022;cyl
   for(let i=0;i<8;i++){const g=new T.Group();map.add(g);at(g,px,5.05,z,0,i*.785);for(let k=0;k<5;k++){const l=box(g,.5,.05,.75-k*.12,k%2?0x2f8a3a:0x46a04a,.3+k*.46,.18-k*k*.075,0);l.rotation.z=.25-k*.22}}for(let i=0;i<3;i++)ball(.17,0x6b4a22,px+Math.cos(i*2)*.25,4.8,z+Math.sin(i*2)*.25)}
  else if(st===1){cyl(.2,.3,1.4,0x6b4a2f,x,.7,z);for(let i=0;i<5;i++){cone(1.8-i*.3,1.3,i%2?0x2f6b4f:0x275d44,x,1.7+i*.7,z,11);cone((1.8-i*.3)*.55,.5,0xf4fbff,x,2.15+i*.7,z,11)}}
  else{cyl(.2,.24,.3,0x2b2e33,x,.15,z);cyl(.08,.13,5,0x444b55,x,2.5,z);box(map,.9,.08,.08,0x444b55,x,4.9,z);for(const d of[-.45,.45]){cyl(.2,.12,.3,0x2b2e33,x+d,4.75,z);ball(.14,0xfff2a8,x+d,4.6,z)}}}
-function load(st){const S=STAGES[st];map.clear();solids.length=walls.length=0;snow=null;sites=S.sites;scene.background=new T.Color(S.sky);
+function load(st){const S=STAGES[st];release(map);map.clear();solids.length=walls.length=0;snow=null;sites=S.sites;scene.background=new T.Color(S.sky);
  const mats=[0,1,2,3].map(i=>{const t=tex(st,i);t.repeat.set(2,1);return new T.MeshLambertMaterial({map:t})});
  [[-31,-31,31,-30],[-31,30,31,31],[-31,-30,-30,30],[30,-30,31,30]].forEach(a=>{const t=tex(st,1);t.repeat.set(14,1);solid(...a,st===2?1.2:4,parseInt(S.wall.slice(1),16),new T.MeshLambertMaterial({map:t}))});
  S.walls.forEach((a,i)=>{const h=st===2?3.4:4.5;solid(...a,h,parseInt(S.wall.slice(1),16),mats[i%4]);box(map,a[2]-a[0]+.2,.2,a[3]-a[1]+.2,S.top,(a[0]+a[2])/2,h,(a[1]+a[3])/2);
