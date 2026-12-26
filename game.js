@@ -1,7 +1,7 @@
 /* 화면, 조작, 동기화 */
 const Game = (() => {
   const keys = {}, pos = new T.Vector3(), ray = new T.Raycaster(), eye = new T.Raycaster(), fx = [];
-  let ai, bombMesh, mode, spec = 0, watching = null, beep = -1, net, isHost, myId, roster, rules, ticker, snap, chars = {}, active = false, onExit;
+  let gauge = 100, slideT = 0, slideCd = 0, sdx = 0, sdz = 0, ai, bombMesh, mode, spec = 0, watching = null, beep = -1, net, isHost, myId, roster, rules, ticker, snap, chars = {}, active = false, onExit;
   Object.assign(window, { casting: 0, castQ: false, plant: 0, boost: false, slide: 0 });
   const KN = 15;
   let rec = 0, prim, side, slot, yaw, pitch, vy, grounded, crouch, cd, draw, reloading, kick, swing, stab, combo, trick, zoom, bob, shake, burst, life, hp, alive, hurtT, dirT, dirFrom, msgT, sent;
@@ -106,7 +106,7 @@ const Game = (() => {
     alive = !!me[6];
     if (me[8] !== life) {
       life = me[8]; pos.set(me[0], 0, me[2]); yaw = me[3]; pitch = vy = 0; slot = 0; draw = .35;
-      weapons.forEach(w => w.ammo = w.max); reloading = 0;
+      weapons.forEach(w => w.ammo = w.max); reloading = 0; gauge = 100; slideT = slideCd = 0; window.boost = false; window.casting = 0;
     }
     if (s.bomb && !bombMesh) {
       bombMesh = new T.Group(); box(bombMesh, .6, .25, .4, 0x394048, 0, .13, 0);
@@ -174,6 +174,11 @@ const Game = (() => {
     if (n === 2) trick = 1.2;
     if (n !== undefined && n !== slot) { slot = n; draw = .35; reloading = swing = burst = 0; zoom = false; }
     if (c === 'KeyR') reload();
+    if (c === 'KeyE' && alive && fighting() && !window.casting && (window.boost || gauge > 2)) { window.boost = !window.boost; window.casting = .6; window.castQ = false; zoom = false; snd(window.boost ? 700 : 300, .3, .1, 'sine'); }
+    if ((c === 'ShiftLeft' || c === 'ShiftRight') && window.boost && slideCd <= 0 && grounded && alive && fighting()) {
+      const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), r = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), l = Math.hypot(f, r);
+      if (l) { sdx = (-Math.sin(yaw) * f + Math.cos(yaw) * r) / l; sdz = (-Math.cos(yaw) * f - Math.sin(yaw) * r) / l; slideT = .7; slideCd = 20; shake = .04; snd(200, .6, .15, 'sawtooth'); }
+    }
     if (c === 'Fire') attack();
     if (c === 'Zoom') { if (slot === 2) attack(true); else if (reloading <= 0) zoom = !zoom; }
     if (c === 'Space' && grounded && alive) { vy = 6.2; grounded = false; }
@@ -181,10 +186,11 @@ const Game = (() => {
 
   function move(dt) {
     const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), r = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
-    const duck = keys.ControlLeft || keys.ControlRight || keys.KeyC;
+    const duck = keys.ControlLeft || keys.ControlRight || keys.KeyC || slideT > 0;
     crouch += ((duck ? 1 : 0) - crouch) * Math.min(1, dt * 12);
-    const speed = duck ? 2 : keys.ShiftLeft || keys.ShiftRight ? 2.4 : 5.5;
-    const n = speed * dt / (Math.hypot(f, r) || 1), dx = (-Math.sin(yaw) * f + Math.cos(yaw) * r) * n, dz = (-Math.cos(yaw) * f - Math.sin(yaw) * r) * n;
+    const speed = duck ? 2 : window.boost ? 9 : keys.ShiftLeft || keys.ShiftRight ? 2.4 : 5.5;
+    const n = speed * dt / (Math.hypot(f, r) || 1), v = (9 + slideT * 10) * dt;
+    const dx = slideT > 0 ? sdx * v : (-Math.sin(yaw) * f + Math.cos(yaw) * r) * n, dz = slideT > 0 ? sdz * v : (-Math.cos(yaw) * f - Math.sin(yaw) * r) * n;
     const over = (s, x, z) => x + .4 > s.x1 && x - .4 < s.x2 && z + .4 > s.z1 && z - .4 < s.z2;
     const free = (x, z) => !solids.some(s => s.h > pos.y + .05 && over(s, x, z));
     if (free(pos.x + dx, pos.z)) pos.x += dx;
@@ -202,6 +208,9 @@ const Game = (() => {
     if (alive && fighting() && $('panel').hidden && !window.plant) move(dt);
     cd -= dt; draw = Math.max(0, draw - dt); swing = Math.max(0, swing - dt); trick = Math.max(0, trick - dt); kick *= Math.pow(.001, dt * 3); hurtT -= dt; dirT -= dt; msgT -= dt;
     const w = cur();
+    slideT = Math.max(0, slideT - dt); slideCd -= dt; window.slide = slideT; window.casting = Math.max(0, window.casting - dt);
+    if (snap.phase !== 'ready') gauge = Math.max(0, Math.min(100, gauge + (window.boost ? -4 : 4) * dt));
+    if (!gauge || !alive) window.boost = false;
     if (reloading > 0) { reloading -= dt; if (reloading <= 0) { w.ammo = w.max; snd(600, .1); } }
     if (keys.Fire && w.auto) attack();
     if (burst > 0 && cd < w.rate - .08 * (3 - burst)) { if (w.ammo && alive && reloading <= 0) shot(w); burst--; }
@@ -222,10 +231,12 @@ const Game = (() => {
     if (snow) { const a = snow.geometry.attributes.position; for (let i = 0; i < a.count; i++) { const y = a.getY(i) - dt * 1.5; a.setY(i, y < 0 ? 15 : y); } a.needsUpdate = true; }
 
     shake *= Math.pow(.002, dt * 2); rec *= Math.pow(.02, dt * (keys.Fire ? .5 : 2));
-    cam.fov += ((zoom && w.zoom ? w.zoom : 75) - cam.fov) * Math.min(1, dt * 12); cam.updateProjectionMatrix();
+    cam.fov += ((zoom && w.zoom ? w.zoom : window.boost ? 84 : 75) - cam.fov) * Math.min(1, dt * 12); cam.updateProjectionMatrix();
     const j = () => (Math.random() - .5) * shake;
-    cam.position.set(pos.x + j(), (alive ? pos.y + 1.6 - crouch * .6 : .4) + j(), pos.z);
-    cam.rotation.set(pitch + rec, yaw, alive ? 0 : .5, 'YXZ');
+    const running = window.boost && alive && grounded && (keys.KeyW || keys.KeyS || keys.KeyA || keys.KeyD);
+    cam.position.set(pos.x + j(), (alive ? pos.y + 1.6 - crouch * .6 + (running ? Math.sin(bob) * .09 : 0) : .4) + j(), pos.z);
+    $('speed').style.opacity = running || slideT > 0 ? .8 : 0; $('speed').style.transform = `rotate(${Math.random() * 8}deg)`;
+    cam.rotation.set(pitch + rec, yaw, alive ? (slideT > 0 ? .12 : running ? Math.sin(bob / 2) * .015 : 0) : .5, 'YXZ');
     watching = null;
     if (!alive && mode === 'bomb') {
       const mates = Object.keys(chars).filter(id => teamOf(id) === teamOf(myId) && snap.p[id][6]);
@@ -251,6 +262,8 @@ const Game = (() => {
   }
 
   function hud(w) {
+    $('edge').hidden = !window.boost; $('eg').firstChild.style.width = gauge + '%';
+    $('eg').lastChild.textContent = `${window.boost ? '⚡ 가속 중' : 'E 가속'}  |  슬라이딩 ${slideCd > 0 ? Math.ceil(slideCd) + '초' : '준비'}`;
     $('hp').firstChild.style.width = hp + '%'; $('hp').lastChild.textContent = '체력 ' + hp;
     const me = snap.p[myId], time = snap.time;
     const role = mode === 'bomb' ? `${snap.round}R ${snap.attack === teamOf(myId) ? '공격' : '수비'}  |  ` : '';
