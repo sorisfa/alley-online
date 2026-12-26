@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>아침 골목 작전: 대전 데스매치</title>
+<title>CloBomb</title>
 <style>
 body{margin:0;min-height:100vh;background:linear-gradient(#6fb8ee,#ffe9b8);font-family:sans-serif;color:#123}
 main{max-width:640px;margin:auto;padding:20px}
@@ -50,7 +50,7 @@ canvas.pic{margin:0 auto 4px;width:110px;height:46px}
 </head>
 <body>
 <main id="menu">
-<h1>아침 골목 작전 3:3</h1>
+<h1>CloBomb 3:3</h1>
 <p id="status"></p>
 <section id="home">
   <p><label>닉네임 <input id="name" maxlength="10"></label></p>
@@ -61,7 +61,7 @@ canvas.pic{margin:0 auto 4px;width:110px;height:46px}
   <section>방 코드 <b id="code"></b><br><span id="net"></span></section>
   <section id="teams"></section>
   <section>
-    <label>모드 <select id="mode"><option value="dm">데스매치</option><option value="bomb" disabled>폭탄 설치 (3단계)</option></select></label>
+    <label>모드 <select id="mode"><option value="bomb">폭탄 설치</option><option value="dm">데스매치</option></select></label>
     <label>무대 <select id="stage"><option value="0">사막 유적</option><option value="1">설원 기지</option><option value="2">항구 부두</option></select></label>
     <label>AI <select id="level"><option>easy</option><option selected>medium</option><option>hard</option><option>very hard</option></select></label>
     <p><button id="start">게임 시작</button> <button id="leave">나가기</button></p>
@@ -74,7 +74,7 @@ canvas.pic{margin:0 auto 4px;width:110px;height:46px}
 <div id="cross" class="h">+</div><div id="top" class="h"></div><div id="feed" class="h"></div><div id="msg" class="h"></div><div id="ammo" class="h"></div><div id="kill" class="h"></div>
 <div id="hp" class="h"><i></i><span></span></div>
 <canvas id="map" class="h" width="130" height="130"></canvas>
-<div id="panel"><p>WASD 이동, Shift 걷기, Ctrl 앉기, Space 점프, 마우스 왼쪽 발사, 오른쪽 줌, R 재장전, 1·2·3 무기, B 무기 메뉴, ` 나가기(방장은 대기실로)</p><div id="result"></div><div id="guns"></div><button id="close">무기 선택 완료</button></div>
+<div id="panel"><p>WASD 이동, Shift 걷기, Ctrl 앉기, Space 점프, 마우스 왼쪽 발사, 오른쪽 줌, R 재장전, 1·2·3 무기, B 무기 메뉴, 4 길게 눌러 폭탄 설치·해체, ` 나가기(방장은 대기실로)</p><div id="result"></div><div id="guns"></div><button id="close">무기 선택 완료</button></div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -83,6 +83,7 @@ canvas.pic{margin:0 auto 4px;width:110px;height:46px}
 <script src="weapons.js"></script>
 <script src="chars.js"></script>
 <script src="rules.js"></script>
+<script src="bots.js"></script>
 <script src="net.js"></script>
 <script src="game.js"></script>
 <script src="ui.js"></script>

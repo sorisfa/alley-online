@@ -2,7 +2,7 @@
 (function (root) {
   const PREFIX = 'sorispa-morning-alley-';
   const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const MAX = 6, TEAM_MAX = 3, VERSION = 3;
+  const MAX = 6, TEAM_MAX = 3, VERSION = 4;
   const makeCode = () => Array.from({ length: 5 }, () => CHARS[Math.random() * CHARS.length | 0]).join('');
   const clean = n => String(n || '').trim().slice(0, 10) || '이름없음';
 
