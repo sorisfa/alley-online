@@ -54,11 +54,33 @@ canvas.pic{margin:0 auto 4px;width:110px;height:46px}
 #speed{inset:0;opacity:0;background:repeating-conic-gradient(from 0deg,transparent 0 7deg,#fff9 7.4deg,transparent 8deg 13deg);-webkit-mask:radial-gradient(circle,transparent 45%,#000 80%);mask:radial-gradient(circle,transparent 45%,#000 80%)}
 #ammo{bottom:90px}
 #kill{bottom:120px}
+/* 첫 화면과 대기실 */
+body{background:#123 url(bg-home.svg) center/cover fixed;color:#eaf4ff}
+body:has(#lobby:not([hidden])){background-image:url(bg-lobby.svg)}
+h1{margin:0 0 8px}#logo{width:min(560px,100%);filter:drop-shadow(0 8px 12px #0007)}
+main section{background:linear-gradient(160deg,#101c34e6,#1d2f4de6);border:2px solid #e9c46a;border-radius:6px;box-shadow:0 10px 30px #0008,inset 0 0 0 4px #0006}
+#home{text-align:center;max-width:420px;margin:auto}
+main input,main select{background:#0b1426;color:#fff;border:1px solid #e9c46a;border-radius:4px}
+#status{text-shadow:0 2px 5px #000,0 0 8px #000;color:#fff}
+button{background:linear-gradient(#35507a,#152440);color:#ffe9a8;border:0;border-radius:0;font-weight:bold;clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);box-shadow:inset 0 0 0 2px #e9c46a;padding:11px 22px}
+button:hover:not(:disabled),button:focus-visible{filter:brightness(1.35)}
+#create,#start,#close{background:linear-gradient(#ffc53d,#d9601a);color:#1c1206;box-shadow:inset 0 0 0 2px #fff3c4;font-size:19px}
+.team{border:0;text-align:center;padding:8px}
+.team.blue{background:linear-gradient(#123d7acc,#0a1c3acc);box-shadow:inset 0 0 0 2px #58b4ff}
+.team.red{background:linear-gradient(#7a1b22cc,#300a10cc);box-shadow:inset 0 0 0 2px #ff7b6b}
+.team img{width:100%;max-width:220px}
+.team ul{list-style:none;padding:0;min-height:90px}
+#guns button{background:linear-gradient(#f4f7fb,#b9c6d8);color:#102038}
+#guns button.on{background:linear-gradient(#ffe27a,#ffb02e)}
+#blind{inset:0;background:#dfe8d0b0;backdrop-filter:blur(9px)}
+body:has(#lobby:not([hidden])) #logo{width:300px}
+.team img{max-width:170px}
+button{word-break:keep-all}
 </style>
 </head>
 <body>
 <main id="menu">
-<h1>CloBomb 3:3</h1>
+<h1><img id="logo" src="logo.svg" alt="CloBomb"></h1>
 <p id="status"></p>
 <section id="home">
   <p><label>닉네임 <input id="name" maxlength="10"></label></p>
@@ -80,10 +102,10 @@ canvas.pic{margin:0 auto 4px;width:110px;height:46px}
 <div id="view"></div>
 <div id="scope" class="h" hidden></div><div id="hurt" class="h" hidden></div><div id="dot" class="h" hidden></div><div id="dir" class="h"></div>
 <div id="cross" class="h">+</div><div id="top" class="h"></div><div id="feed" class="h"></div><div id="msg" class="h"></div><div id="ammo" class="h"></div><div id="kill" class="h"></div>
-<div id="edge" class="h" hidden></div><div id="speed" class="h"></div><div id="eg" class="h"><i></i><span></span></div>
+<div id="blind" class="h" hidden></div><div id="edge" class="h" hidden></div><div id="speed" class="h"></div><div id="eg" class="h"><i></i><span></span></div>
 <div id="hp" class="h"><i></i><span></span></div>
 <canvas id="map" class="h" width="130" height="130"></canvas>
-<div id="panel"><p>WASD 이동, Shift 걷기, Ctrl 앉기, Space 점프, 마우스 왼쪽 발사, 오른쪽 줌, R 재장전, 1·2·3 무기, E 가속(달리며 Shift 슬라이딩), B 무기 메뉴, 4 길게 눌러 폭탄 설치·해체, ` 나가기(방장은 대기실로)</p><div id="result"></div><div id="guns"></div><button id="close">무기 선택 완료</button></div>
+<div id="panel"><p>WASD 이동, Shift 걷기, Ctrl 앉기, Space 점프, 마우스 왼쪽 발사, 오른쪽 줌, R 재장전, 1·2·3 무기, E 가속(달리며 Shift 슬라이딩), Q 감속 장판, B 무기 메뉴, 4 길게 눌러 폭탄 설치·해체, ` 나가기(방장은 대기실로)</p><div id="result"></div><div id="guns"></div><button id="close">무기 선택 완료</button></div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>

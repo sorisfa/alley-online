@@ -10,7 +10,7 @@
 
   function create({ roster, guns, los, emit, mode = 'dm', stage = 0 }) {
     const bombMode = mode === 'bomb', sites = SITES[stage], P = {};
-    let t = 0, phase = 'ready', round = 1, attack = 'blue', bomb = null, plant = null, defuse = null;
+    let clock = 0, fields = [], t = 0, phase = 'ready', round = 1, attack = 'blue', bomb = null, plant = null, defuse = null;
     const score = { blue: 0, red: 0 };
 
     function spawn(p) {
@@ -18,7 +18,7 @@
       const spots = X.map(x => [x, south ? 26 : -27]);
       const gap = s => Math.min(999, ...Object.values(P).filter(q => q !== p && q.alive).map(q => Math.hypot(q.x - s[0], q.z - s[1])));
       const spot = spots.map(s => [s, gap(s) + Math.random()]).sort((a, b) => b[1] - a[1])[0][0];
-      Object.assign(p, { x: spot[0], y: 0, z: spot[1], yaw: south ? 0 : Math.PI, c: 0, hp: 100, alive: true, safe: t + 1.5, use: false, last: -9 });
+      Object.assign(p, { x: spot[0], y: 0, z: spot[1], yaw: south ? 0 : Math.PI, c: 0, hp: 100, alive: true, safe: t + 1.5, use: false, last: -9, slow: 0, lastQ: -99 });
       p.life++;
     }
     roster.forEach(r => { P[r.id] = { id: r.id, name: r.name, team: r.team, ai: r.ai, w: 6, life: 0, alive: false, kills: 0, deaths: 0, head: 0, shots: 0, hits: 0, back: 0 }; });
@@ -47,7 +47,7 @@
     }
     function endRound(team, reason) {
       if (!fighting()) return;
-      score[team]++; phase = 'end'; t = 0; plant = defuse = null;
+      score[team]++; phase = 'end'; t = 0; plant = defuse = null; fields = [];
       emit({ type: 'round', winner: team, reason, score });
     }
     function nextRound() {
@@ -124,10 +124,31 @@
           damage(p, v, knife ? g.dmg : h.part === 'head' ? Math.max(95, g.dmg * 4) : g.dmg * (h.part === 'leg' ? .7 : h.part === 'arm' ? .8 : 1), h.part);
         });
       },
+      /* Q 감속 장판: 2초 뒤 터지며 범위 안의 모두가 4초간 느려짐 */
+      q(id, m) {
+        const p = P[id];
+        if (!p || !p.alive || !fighting() || clock - p.lastQ < 7.5) return;
+        const x = num(m.x, -30, 30), z = num(m.z, -30, 30);
+        if (Math.hypot(x - p.x, z - p.z) > 50) return;
+        p.lastQ = clock; fields.push({ id, x, z, t: 2 }); emit({ type: 'field', x, z });
+      },
       leave(id) { const p = P[id]; if (p) { p.ai = true; p.use = false; p.name += ' (나감)'; } },
       tick(dt) {
         if (phase === 'over') return;
-        t += dt;
+        t += dt; clock += dt;
+        all().forEach(p => { p.slow = Math.max(0, p.slow - dt); });
+        fields = fields.filter(f => {
+          if ((f.t -= dt) > 0) return true;
+          if (!fighting()) return false;
+          const ids = [];
+          all().forEach(p => {
+            if (!p.alive || Math.hypot(p.x - f.x, p.z - f.z) >= 4) return;
+            p.slow = 4; ids.push(p.id);
+            if (P[f.id].team !== p.team) damage(P[f.id], p, 20, 'body');
+          });
+          emit({ type: 'qboom', x: f.x, z: f.z, ids });
+          return false;
+        });
         if (phase === 'ready') {
           if (t >= (round === 1 ? 10 : 7)) { phase = 'play'; t = 0; all().forEach(p => { p.safe = 1.5; p.last = -9; }); }
         } else if (phase === 'end') { if (t >= 5) nextRound(); }
@@ -139,7 +160,7 @@
       },
       snapshot() {
         const p = {};
-        all().forEach(q => { p[q.id] = [q.x, q.y, q.z, q.yaw, q.c, q.hp, q.alive ? 1 : 0, q.w, q.life, q.kills, q.deaths, Math.max(0, Math.ceil(q.back - t))]; });
+        all().forEach(q => { p[q.id] = [q.x, q.y, q.z, q.yaw, q.c, q.hp, q.alive ? 1 : 0, q.w, q.life, q.kills, q.deaths, Math.max(0, Math.ceil(q.back - t)), q.slow > 0 ? 1 : 0]; });
         const time = phase === 'ready' ? (round === 1 ? 10 : 7) - t : phase === 'planted' ? bomb.left : (bombMode ? ROUND : DM_TIME) - t;
         const job = j => j && { id: j.id, p: j.p };
         return { type: 'snap', mode, phase, round, attack, time: Math.max(0, Math.ceil(time)), score, p, bomb, plant: job(plant), defuse: job(defuse) };

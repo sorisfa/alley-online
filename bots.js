@@ -51,10 +51,10 @@ const Bots = (() => {
         if (defender && Math.hypot(p.x - bomb.x, p.z - bomb.z) < 1.8 && (!target || near > 12 || bomb.left < 16)
           && !list.some(q => q.team === p.team && !q.ai && q.alive && Math.hypot(q.x - bomb.x, q.z - bomb.z) < 3)) { p.use = true; return; }
         const shoot = () => {
-          if (!target || m.see < L.react) return;
+          if (!target || m.see < L.react * (p.slow > 0 ? 2 : 1)) return;
           p.yaw = Math.atan2(p.x - target.x, p.z - target.z);
           if ((m.fire -= dt) > 0) return;
-          m.fire = L.gap * (.7 + Math.random() * .6);
+          m.fire = L.gap * (.7 + Math.random() * .6) * (p.slow > 0 ? 2 : 1);
           const chance = Math.min(.9, L.hit + (target.ai ? .15 : 0) + (near < 10 ? .12 : 0));
           const hit = Math.random() < chance, r = Math.random();
           rules.shot(p.id, { w: m.gun, hits: hit ? [{ id: target.id, part: r < L.head ? 'head' : r < .78 ? 'body' : 'leg' }] : [],
@@ -64,7 +64,7 @@ const Bots = (() => {
         if (target && !urgent) {
           p.yaw = Math.atan2(p.x - target.x, p.z - target.z);
           if ((m.think -= dt) < 0) { m.think = .4 + Math.random() * .7; m.side = pick([-1, 1, 1, -1, 0]); }
-          const push = near > 9 ? .8 : 0, v = L.spd * .65 * dt;
+          const push = near > 9 ? .8 : 0, v = L.spd * (p.slow > 0 ? .3 : .65) * dt;
           const nx = p.x + (Math.cos(p.yaw) * m.side - Math.sin(p.yaw) * push) * v, nz = p.z + (-Math.sin(p.yaw) * m.side - Math.cos(p.yaw) * push) * v;
           if (!blocked(nx, nz)) { p.x = nx; p.z = nz; } else m.side = -m.side;
           shoot(); return;
@@ -88,7 +88,7 @@ const Bots = (() => {
             } else goal = spot(rules.sites[site]);
           } else if (!(known && known.age < 6)) goal = spot(rules.sites[['A', 'B', 'C'][i % 3]]);
         } else if (!(known && known.age < 6) && hunt) goal = [hunt.x, hunt.z];
-        if (!walk(p, goal, dt, speed)) m.goal = pick(ROAM);
+        if (!walk(p, goal, dt, speed * (p.slow > 0 ? .3 : 1))) m.goal = pick(ROAM);
         shoot();
       });
       for (const k in intel) intel[k].age += dt;

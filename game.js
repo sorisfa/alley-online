@@ -1,7 +1,7 @@
 /* 화면, 조작, 동기화 */
 const Game = (() => {
   const keys = {}, pos = new T.Vector3(), ray = new T.Raycaster(), eye = new T.Raycaster(), fx = [];
-  let gauge = 100, slideT = 0, slideCd = 0, sdx = 0, sdz = 0, ai, bombMesh, mode, spec = 0, watching = null, beep = -1, net, isHost, myId, roster, rules, ticker, snap, chars = {}, active = false, onExit;
+  let proj = null, qcd = 0, slowT = 0, blindT = 0, gauge = 100, slideT = 0, slideCd = 0, sdx = 0, sdz = 0, ai, bombMesh, mode, spec = 0, watching = null, beep = -1, net, isHost, myId, roster, rules, ticker, snap, chars = {}, active = false, onExit;
   Object.assign(window, { casting: 0, castQ: false, plant: 0, boost: false, slide: 0 });
   const KN = 15;
   let rec = 0, prim, side, slot, yaw, pitch, vy, grounded, crouch, cd, draw, reloading, kick, swing, stab, combo, trick, zoom, bob, shake, burst, life, hp, alive, hurtT, dirT, dirFrom, msgT, sent;
@@ -55,6 +55,7 @@ const Game = (() => {
     if (!rules) return;
     if (m.type === 'pos') rules.pos(id, m);
     if (m.type === 'shot') rules.shot(id, m);
+    if (m.type === 'q') rules.q(id, m);
   }
   function emit(e) { net.broadcast(e); handle(e); }
 
@@ -76,7 +77,9 @@ const Game = (() => {
       line.className = teamOf(e.killer) || 'red';
       $('feed').append(line); setTimeout(() => line.remove(), 4000);
       if (e.killer === myId) { const k = $('kill'); k.textContent = `💀 ${e.head ? '헤드샷 ' : ''}처치`; k.className = 'on'; setTimeout(() => k.className = '', 1500); snd(660, .2, .15, 'triangle'); setTimeout(() => snd(990, .35, .15, 'triangle'), 110); }
-    } else if (e.type === 'planted') { say('폭탄이 설치됐어요! 30초', 3); snd(400, .5, .2); }
+    } else if (e.type === 'field') { disc(e.x, e.z, .4, 2); snd(250, .2, .1, 'sine'); }
+    else if (e.type === 'qboom') { disc(e.x, e.z, .85, .5); snd(90, .6, .3, 'sawtooth'); if (e.ids.includes(myId)) slowT = blindT = 4; }
+    else if (e.type === 'planted') { say('폭탄이 설치됐어요! 30초', 3); snd(400, .5, .2); }
     else if (e.type === 'boom') boom(e);
     else if (e.type === 'round') say(`${e.winner === 'blue' ? '파랑' : '빨강'} 팀 승리 (${e.reason})  ${e.score.blue} : ${e.score.red}`, 5);
     else if (e.type === 'over') result(e);
@@ -106,7 +109,7 @@ const Game = (() => {
     alive = !!me[6];
     if (me[8] !== life) {
       life = me[8]; pos.set(me[0], 0, me[2]); yaw = me[3]; pitch = vy = 0; slot = 0; draw = .35;
-      weapons.forEach(w => w.ammo = w.max); reloading = 0; gauge = 100; slideT = slideCd = 0; window.boost = false; window.casting = 0;
+      weapons.forEach(w => w.ammo = w.max); reloading = 0; qcd = slowT = blindT = 0; if (proj) { scene.remove(proj.m); proj = null; } gauge = 100; slideT = slideCd = 0; window.boost = false; window.casting = 0;
     }
     if (s.bomb && !bombMesh) {
       bombMesh = new T.Group(); box(bombMesh, .6, .25, .4, 0x394048, 0, .13, 0);
@@ -121,7 +124,7 @@ const Game = (() => {
     for (const id in chars) {
       const d = s.p[id], c = chars[id], u = c.userData;
       if (u.life !== d[8]) { u.life = d[8]; c.position.set(d[0], d[1], d[2]); c.rotation.y = d[3] + Math.PI; u.rig.rotation.set(0, 0, 0); u.rig.position.y = 0; }
-      u.to = d; u.bar.scale.x = Math.max(.001, d[5] / 100);
+      u.to = d; u.body.material.color.set(d[12] ? 0x8a4dff : u.shirt); u.bar.scale.x = Math.max(.001, d[5] / 100);
     }
     if (first && s.phase === 'play') { menu(false); say('시작! 화면을 클릭해 조준하세요. B는 무기 변경', 3); }
   }
@@ -129,6 +132,20 @@ const Game = (() => {
   function boom(e) {
     const s = glow(new T.SphereGeometry(Rules.BLAST, 24, 16), 0xff8c1a, .45); s.position.set(e.x, 0, e.z); scene.add(s); fx.push([s, 1]);
     snd(70, 1.4, .45, 'sawtooth'); shake = .35;
+  }
+
+  function disc(x, z, opacity, life) {
+    const d = glow(new T.CircleGeometry(4, 32), 0x7a3cff, opacity); d.rotation.x = -Math.PI / 2; d.position.set(x, .07, z); scene.add(d); fx.push([d, life]);
+  }
+  /* 던진 구슬이 벽이나 바닥에 닿으면 그 자리를 방장에게 알림 */
+  function fly(dt) {
+    const m = proj.m, v = proj.v; v.y -= 5 * dt;
+    const step = v.clone().multiplyScalar(dt), len = step.length();
+    eye.set(m.position, step.clone().normalize()); eye.far = len;
+    const h = eye.intersectObjects(walls)[0];
+    if (!h && m.position.y > .1 && Math.abs(m.position.x) < 30 && Math.abs(m.position.z) < 30) return m.position.add(step);
+    const q = h ? h.point.clone().addScaledVector(v.clone().normalize(), -.3) : m.position;
+    toHost({ type: 'q', x: q.x, z: q.z }); scene.remove(m); proj = null;
   }
 
   function reload() { const w = cur(); if (w.max && w.ammo < w.max && reloading <= 0) { reloading = w.rt; zoom = false; snd(300, .15); } }
@@ -175,6 +192,11 @@ const Game = (() => {
     if (n !== undefined && n !== slot) { slot = n; draw = .35; reloading = swing = burst = 0; zoom = false; }
     if (c === 'KeyR') reload();
     if (c === 'KeyE' && alive && fighting() && !window.casting && (window.boost || gauge > 2)) { window.boost = !window.boost; window.casting = .6; window.castQ = false; zoom = false; snd(window.boost ? 700 : 300, .3, .1, 'sine'); }
+    if (c === 'KeyQ' && alive && fighting() && qcd <= 0 && !proj && !window.casting && $('panel').hidden) {
+      qcd = 8; window.casting = .7; window.castQ = true; zoom = false; reloading = burst = 0;
+      const d = cam.getWorldDirection(new T.Vector3()), m = glow(new T.SphereGeometry(.22), 0x9b5cff);
+      m.position.copy(cam.position).addScaledVector(d, .6); scene.add(m); proj = { m, v: d.multiplyScalar(24) }; snd(400, .3, .1, 'sine');
+    }
     if ((c === 'ShiftLeft' || c === 'ShiftRight') && window.boost && slideCd <= 0 && grounded && alive && fighting()) {
       const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), r = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), l = Math.hypot(f, r);
       if (l) { sdx = (-Math.sin(yaw) * f + Math.cos(yaw) * r) / l; sdz = (-Math.cos(yaw) * f - Math.sin(yaw) * r) / l; slideT = .7; slideCd = 20; shake = .04; snd(200, .6, .15, 'sawtooth'); }
@@ -188,7 +210,7 @@ const Game = (() => {
     const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), r = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
     const duck = keys.ControlLeft || keys.ControlRight || keys.KeyC || slideT > 0;
     crouch += ((duck ? 1 : 0) - crouch) * Math.min(1, dt * 12);
-    const speed = duck ? 2 : window.boost ? 9 : keys.ShiftLeft || keys.ShiftRight ? 2.4 : 5.5;
+    const speed = (duck ? 2 : window.boost ? 9 : keys.ShiftLeft || keys.ShiftRight ? 2.4 : 5.5) * (slowT > 0 ? .45 : 1);
     const n = speed * dt / (Math.hypot(f, r) || 1), v = (9 + slideT * 10) * dt;
     const dx = slideT > 0 ? sdx * v : (-Math.sin(yaw) * f + Math.cos(yaw) * r) * n, dz = slideT > 0 ? sdz * v : (-Math.cos(yaw) * f - Math.sin(yaw) * r) * n;
     const over = (s, x, z) => x + .4 > s.x1 && x - .4 < s.x2 && z + .4 > s.z1 && z - .4 < s.z2;
@@ -211,6 +233,8 @@ const Game = (() => {
     slideT = Math.max(0, slideT - dt); slideCd -= dt; window.slide = slideT; window.casting = Math.max(0, window.casting - dt);
     if (snap.phase !== 'ready') gauge = Math.max(0, Math.min(100, gauge + (window.boost ? -4 : 4) * dt));
     if (!gauge || !alive) window.boost = false;
+    qcd -= dt; slowT -= dt; blindT -= dt; if (!alive) slowT = blindT = 0;
+    if (proj) fly(dt);
     if (reloading > 0) { reloading -= dt; if (reloading <= 0) { w.ammo = w.max; snd(600, .1); } }
     if (keys.Fire && w.auto) attack();
     if (burst > 0 && cd < w.rate - .08 * (3 - burst)) { if (w.ammo && alive && reloading <= 0) shot(w); burst--; }
@@ -218,13 +242,13 @@ const Game = (() => {
 
     for (const id in chars) {
       const c = chars[id], u = c.userData, d = u.to; if (!d) continue;
+      c.visible = id !== watching;
       if (!d[6]) { ease(u.rig.rotation, 'x', -1.5, dt * .7); ease(u.rig.position, 'y', .15, dt * .7); continue; }
       const dx = d[0] - c.position.x, dz = d[2] - c.position.z, dist = Math.hypot(dx, dz), k = Math.min(1, dt * 14);
       c.position.x += dx * k; c.position.y += (d[1] - c.position.y) * k; c.position.z += dz * k;
       c.rotation.y = d[3] + Math.PI; u.bar.rotation.y = 0;
       const moving = dist > .08, sp = Math.min(5.5, dist * 14);
       pose(u, dt, moving, !moving || sp < 3, sp, d[4] > .5, now / 1000);
-      c.visible = id !== watching;
       if (moving && sp > 2 && (u.step -= dt) < 0) { u.step = .38; foot(c); }
     }
     for (let i = fx.length - 1; i >= 0; i--) if ((fx[i][1] -= dt) <= 0) { scene.remove(fx[i][0]); fx.splice(i, 1); }
@@ -262,8 +286,8 @@ const Game = (() => {
   }
 
   function hud(w) {
-    $('edge').hidden = !window.boost; $('eg').firstChild.style.width = gauge + '%';
-    $('eg').lastChild.textContent = `${window.boost ? '⚡ 가속 중' : 'E 가속'}  |  슬라이딩 ${slideCd > 0 ? Math.ceil(slideCd) + '초' : '준비'}`;
+    $('edge').hidden = !window.boost; $('blind').hidden = blindT <= 0; $('eg').firstChild.style.width = gauge + '%';
+    $('eg').lastChild.textContent = `${window.boost ? '⚡ 가속 중' : 'E 가속'}  |  Q ${qcd > 0 ? Math.ceil(qcd) + '초' : '준비'}  |  슬라이딩 ${slideCd > 0 ? Math.ceil(slideCd) + '초' : '준비'}`;
     $('hp').firstChild.style.width = hp + '%'; $('hp').lastChild.textContent = '체력 ' + hp;
     const me = snap.p[myId], time = snap.time;
     const role = mode === 'bomb' ? `${snap.round}R ${snap.attack === teamOf(myId) ? '공격' : '수비'}  |  ` : '';
@@ -298,12 +322,12 @@ const Game = (() => {
     roster.forEach((r, n) => {
       if (r.id === myId) return;
       const c = makeChar(n, r.team === 'blue' ? 0x2f7fe0 : 0xd9363e, r.team === 'blue' ? 0x1f5cab : 0xa8242b);
-      c.userData.id = r.id; Object.assign(c.userData, { ph: 0, seed: n, kick: 0, hurt: 0, step: 0, life: -1, to: null });
+      c.userData.id = r.id; c.userData.shirt = r.team === 'blue' ? 0x2f7fe0 : 0xd9363e; Object.assign(c.userData, { ph: 0, seed: n, kick: 0, hurt: 0, step: 0, life: -1, to: null });
       c.userData.bar.material.color.set(r.team === 'blue' ? 0x55aaff : 0xff5555);
       chars[r.id] = c;
     });
     $('game').hidden = false; menu(true); $('close').textContent = '무기 선택 완료';
-    $('feed').replaceChildren();
+    $('feed').replaceChildren(); fx.splice(0).forEach(f => scene.remove(f[0])); if (proj) { scene.remove(proj.m); proj = null; }
     ren.setSize(innerWidth, innerHeight);
     if (isHost) {
       rules = Rules.create({ roster, guns: weapons.map(w => ({ rate: w.rate, dmg: w.dmg, n: w.n })), los, emit, mode, stage: +options.state.stage });
@@ -326,9 +350,9 @@ const Game = (() => {
   const lock = () => {
     /* 전체 화면 + 키보드 잠금(크롬·엣지)이면 Ctrl+W로 창이 닫히지 않음 */
     const root = document.documentElement;
-    if (root && root.requestFullscreen && !document.fullscreenElement) root.requestFullscreen().then(() => navigator.keyboard && navigator.keyboard.lock && navigator.keyboard.lock(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyC', 'KeyR', 'KeyB', 'ControlLeft', 'ControlRight'])).catch(() => {});
+    if (root && root.requestFullscreen && !document.fullscreenElement) root.requestFullscreen().then(() => navigator.keyboard && navigator.keyboard.lock && navigator.keyboard.lock(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyC', 'KeyR', 'KeyB', 'KeyE', 'KeyQ', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'ControlLeft', 'ControlRight'])).catch(() => {});
     try { const p = $('view').requestPointerLock(); p && p.catch(() => {}); } catch (_) {} };
-  addEventListener('keydown', e => { if (!active) return; e.preventDefault(); if (!e.repeat) press(e.code); });
+  addEventListener('keydown', e => { if (!active || e.code === 'F5' || e.code === 'F12') return; e.preventDefault(); if (!e.repeat) press(e.code); });
   addEventListener('keyup', e => keys[e.code] = 0);
   addEventListener('blur', clear);
   addEventListener('beforeunload', e => { if (active) { e.preventDefault(); e.returnValue = ''; } });
