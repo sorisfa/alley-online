@@ -1,13 +1,16 @@
 /* 방장 PC에서만 돌아가는 심판: 체력, 명중, 부활, 점수 */
 (function (root) {
   const GOAL = 30, LIMIT = 480, READY = 8, RESPAWN = 3, KNIFE = 15;
-  const SPAWN = { blue: [[-10, 26], [0, 26], [10, 26]], red: [[-10, -27], [0, -27], [10, -27]] };
+  const X = [-18, -11, -4, 4, 11, 18];
+  const SPAWN = { blue: X.map(x => [x, 26]), red: X.map(x => [x, -27]) };
 
   function create({ roster, guns, los, emit }) {
     let t = 0, phase = 'ready';
-    const score = { blue: 0, red: 0 }, used = { blue: 0, red: 0 }, P = {};
+    const score = { blue: 0, red: 0 }, P = {};
     function spawn(p) {
-      const spot = SPAWN[p.team][used[p.team]++ % 3];
+      /* 다른 사람에게서 가장 먼 자리를 고름 */
+      const gap = s => Math.min(999, ...Object.values(P).filter(q => q !== p && q.alive).map(q => Math.hypot(q.x - s[0], q.z - s[1])));
+      const spot = SPAWN[p.team].map(s => [s, gap(s) + Math.random()]).sort((a, b) => b[1] - a[1])[0][0];
       Object.assign(p, { x: spot[0], y: 0, z: spot[1], yaw: p.team === 'blue' ? 0 : Math.PI, c: 0, hp: 100, alive: true, safe: t + 1.5 });
       p.life++;
     }

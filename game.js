@@ -4,7 +4,7 @@ const Game = (() => {
   let net, isHost, myId, roster, rules, ticker, snap, chars = {}, active = false, onExit;
   Object.assign(window, { casting: 0, castQ: false, plant: 0, boost: false, slide: 0 });
   const KN = 15;
-  let prim, side, slot, yaw, pitch, vy, grounded, crouch, cd, draw, reloading, kick, swing, stab, combo, trick, zoom, bob, shake, burst, life, hp, alive, hurtT, dirT, dirFrom, msgT, sent;
+  let rec = 0, prim, side, slot, yaw, pitch, vy, grounded, crouch, cd, draw, reloading, kick, swing, stab, combo, trick, zoom, bob, shake, burst, life, hp, alive, hurtT, dirT, dirFrom, msgT, sent;
   Object.assign(window, { keys });
   const cur = () => slot === 2 ? knife : weapons[slot ? side : prim];
   window.cur = cur;
@@ -117,11 +117,11 @@ const Game = (() => {
 
   function shot(w) {
     const i = weapons.indexOf(w), [up, sway, sh, col, fl, freq] = FX[i];
-    w.ammo--; kick = 1; shake = sh; snd(freq, .12, .16, 'sawtooth'); w.flash.scale.setScalar(fl);
+    w.ammo--; kick = 1; shake = sh * .3; snd(freq, .12, .16, 'sawtooth'); w.flash.scale.setScalar(fl);
     const targets = walls.concat(partList()), hits = [];
     let to = null;
     for (let k = 0; k < w.n; k++) {
-      const s = w.spread * (zoom ? .3 : 1) * (crouch > .5 ? .6 : 1) + (zoom || w.n > 1 ? 0 : w.zoom < 31 ? .06 : 0);
+      const s = w.spread * .7 * (zoom ? .3 : 1) * (crouch > .5 ? .6 : 1) + (zoom || w.n > 1 ? 0 : w.zoom < 31 ? .06 : 0);
       ray.setFromCamera({ x: (Math.random() - .5) * s * 2, y: (Math.random() - .5) * s * 2 }, cam);
       const h = ray.intersectObjects(targets)[0]; if (!h) continue;
       beam(cam.localToWorld(new T.Vector3(zoom ? 0 : .12, -.12, -.8)), h.point, col, i === 11 || i === 12 ? .05 : .008);
@@ -130,7 +130,7 @@ const Game = (() => {
       if (u.bot) hits.push({ id: u.bot.userData.id, part: u.part });
     }
     toHost({ type: 'shot', w: i, hits, to });
-    pitch = Math.min(1.3, pitch + up * (zoom ? .5 : 1)); yaw += sway * (Math.random() < .5 ? -1 : 1);
+    rec = Math.min(.09, rec + up * .35 * (zoom ? .5 : 1) * (crouch > .5 ? .6 : 1)); yaw += sway * .25 * (Math.random() < .5 ? -1 : 1);
   }
   function attack(heavy) {
     const w = cur();
@@ -162,8 +162,9 @@ const Game = (() => {
 
   function move(dt) {
     const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), r = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
-    crouch += ((keys.KeyC ? 1 : 0) - crouch) * Math.min(1, dt * 12);
-    const speed = keys.KeyC ? 2 : keys.ShiftLeft || keys.ShiftRight ? 2.4 : 5.5;
+    const duck = keys.ControlLeft || keys.ControlRight || keys.KeyC;
+    crouch += ((duck ? 1 : 0) - crouch) * Math.min(1, dt * 12);
+    const speed = duck ? 2 : keys.ShiftLeft || keys.ShiftRight ? 2.4 : 5.5;
     const n = speed * dt / (Math.hypot(f, r) || 1), dx = (-Math.sin(yaw) * f + Math.cos(yaw) * r) * n, dz = (-Math.cos(yaw) * f - Math.sin(yaw) * r) * n;
     const over = (s, x, z) => x + .4 > s.x1 && x - .4 < s.x2 && z + .4 > s.z1 && z - .4 < s.z2;
     const free = (x, z) => !solids.some(s => s.h > pos.y + .05 && over(s, x, z));
@@ -200,11 +201,11 @@ const Game = (() => {
     for (let i = fx.length - 1; i >= 0; i--) if ((fx[i][1] -= dt) <= 0) { scene.remove(fx[i][0]); fx.splice(i, 1); }
     if (snow) { const a = snow.geometry.attributes.position; for (let i = 0; i < a.count; i++) { const y = a.getY(i) - dt * 1.5; a.setY(i, y < 0 ? 15 : y); } a.needsUpdate = true; }
 
-    shake *= Math.pow(.002, dt * 2);
+    shake *= Math.pow(.002, dt * 2); rec *= Math.pow(.02, dt * (keys.Fire ? .5 : 2));
     cam.fov += ((zoom && w.zoom ? w.zoom : 75) - cam.fov) * Math.min(1, dt * 12); cam.updateProjectionMatrix();
     const j = () => (Math.random() - .5) * shake;
     cam.position.set(pos.x + j(), (alive ? pos.y + 1.6 - crouch * .6 : .4) + j(), pos.z);
-    cam.rotation.set(pitch + j() * .4, yaw, alive ? 0 : .5, 'YXZ'); cam.updateMatrixWorld();
+    cam.rotation.set(pitch + rec, yaw, alive ? 0 : .5, 'YXZ'); cam.updateMatrixWorld();
     Object.assign(window, { grounded, crouch, bob, draw, reloading, kick, swing, stab, combo, trick, zoom });
     viewmodel(); ren.clear(); ren.render(scene, cam); ren.clearDepth(); if (alive) ren.render(vs, vc);
     hud(w);
@@ -241,7 +242,7 @@ const Game = (() => {
     ({ net, isHost, myId, roster, onExit } = options);
     active = true; snap = null; life = -1; alive = true; hp = 100;
     prim = prim ?? 6; side = side ?? 0; slot = 0; yaw = pitch = vy = crouch = cd = draw = reloading = kick = swing = combo = trick = bob = shake = burst = hurtT = dirT = msgT = sent = 0;
-    zoom = stab = false; grounded = true; dirFrom = [0, 0]; clear();
+    zoom = stab = false; rec = 0; grounded = true; dirFrom = [0, 0]; clear();
     load(+options.state.stage);
     Object.values(chars).forEach(c => scene.remove(c)); chars = {};
     roster.forEach((r, n) => {
@@ -271,10 +272,15 @@ const Game = (() => {
     if (toLobby && onExit) onExit();
   }
 
-  const lock = () => { try { const p = $('view').requestPointerLock(); p && p.catch(() => {}); } catch (_) {} };
+  const lock = () => {
+    /* 전체 화면 + 키보드 잠금(크롬·엣지)이면 Ctrl+W로 창이 닫히지 않음 */
+    const root = document.documentElement;
+    if (root && root.requestFullscreen && !document.fullscreenElement) root.requestFullscreen().then(() => navigator.keyboard && navigator.keyboard.lock && navigator.keyboard.lock(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyC', 'KeyR', 'KeyB', 'ControlLeft', 'ControlRight'])).catch(() => {});
+    try { const p = $('view').requestPointerLock(); p && p.catch(() => {}); } catch (_) {} };
   addEventListener('keydown', e => { if (!active) return; e.preventDefault(); if (!e.repeat) press(e.code); });
   addEventListener('keyup', e => keys[e.code] = 0);
   addEventListener('blur', clear);
+  addEventListener('beforeunload', e => { if (active) { e.preventDefault(); e.returnValue = ''; } });
   $('view').addEventListener('mousedown', e => { if (!active) return; e.preventDefault(); if (!document.pointerLockElement) lock(); press(e.button === 2 ? 'Zoom' : 'Fire'); });
   $('view').addEventListener('contextmenu', e => e.preventDefault());
   addEventListener('mouseup', () => keys.Fire = 0);

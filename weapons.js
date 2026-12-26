@@ -28,7 +28,7 @@ const curved=new T.Group(),bali=new T.Group(),h2=new T.Group();knife.g.add(curve
  bali.position.z=-.06;box(bali,.012,.05,.24,0xcfe0f5,0,0,-.12);box(bali,.016,.012,.22,0xb44dff,0,-.02,-.11);box(bali,.02,.02,.02,0xffd23f,0,0,0);
  for(const [p,y] of[[bali,-.024],[h2,.024]]){box(p,.024,.022,.19,0x3a3f4b,0,y,.095);for(let i=0;i<4;i++)box(p,.028,.012,.016,0xb44dff,0,y,.035+i*.042)}
  bali.add(h2)}
-let knifeType='발리송',trick=0;
+let knifeType='발리송';
 const hand=new T.Group();arm(hand,.001,0,0);const orb=glow(new T.SphereGeometry(.05),0x38b6ff,.9);orb.position.set(0,.1,-.05);hand.add(orb);vs.add(hand);
 const bombHands=new T.Group();box(bombHands,.2,.09,.14,0x394048,0,0,0);box(bombHands,.07,.02,.05,0xff3030,0,.055,0);arm(bombHands,.13,-.02,.02);arm(bombHands,-.13,-.02,.02);vs.add(bombHands);
 
@@ -48,9 +48,8 @@ const eye=new T.Raycaster();
 function sees(a,b){const d=b.clone().sub(a),l=d.length();eye.set(a,d.normalize());eye.far=l;return l<40&&!eye.intersectObjects(walls).length}
 
 const keys={},pos=new T.Vector3(),tmp=new T.Vector3(),ray=new T.Raycaster();
-let state='menu',prim=6,side=0,slot=0,yaw,pitch,vy,grounded,hp,cd,draw,reloading,kick,swing,stab,combo,casting,castQ,gauge,boost,qcd,slowT,blindT,hurtT,plant,bomb,clock,timer,bob,crouch,zoom,msgT,beep;
 const fx=[],discs=[];
-function viewmodel(){const w=cur(),moving=(keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD)&&grounded,amp=moving&&boost&&crouch<.5?.05:.002;
+function viewmodel(){const w=cur(),moving=(keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD)&&grounded,amp=moving?(crouch>.5?.007:.018):.003;
  weapons.forEach(x=>x.g.visible=false);knife.g.visible=false;
  const cp=casting?Math.sin(Math.PI*Math.min(1,(1-casting/(castQ?.7:.6)))):0,rp=reloading>0?Math.sin(Math.PI*(1-reloading/w.rt)):0;
  bombHands.visible=plant>0;bombHands.position.set(0,-.14-Math.min(1,plant)*.08+Math.sin(plant*14)*.012,-.45);bombHands.rotation.x=.4;
