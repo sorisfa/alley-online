@@ -2,7 +2,7 @@
 (function (root) {
   const PREFIX = 'sorispa-morning-alley-';
   const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const MAX = 6, TEAM_MAX = 3, VERSION = 1;
+  const MAX = 6, TEAM_MAX = 3, VERSION = 2;
   const makeCode = () => Array.from({ length: 5 }, () => CHARS[Math.random() * CHARS.length | 0]).join('');
   const clean = n => String(n || '').trim().slice(0, 10) || '이름없음';
 
@@ -39,6 +39,7 @@
       const v = conns.get(id);
       if (!v) return;
       conns.delete(id);
+      if (on.left) on.left(id);
       v.conn.close();
       state.players = state.players.filter(p => p.id !== id);
       publish();
@@ -48,7 +49,7 @@
       if (!m || !state) return;
       if (m.type === 'hello') {
         if (conns.has(id)) return;
-        const reason = m.version !== VERSION ? '게임 버전이 달라요. 새로고침해 주세요.' : state.players.length >= MAX ? '방이 가득 찼어요.' : null;
+        const reason = state.playing ? '지금 게임 중이에요. 끝난 뒤에 들어와 주세요.' : m.version !== VERSION ? '게임 버전이 달라요. 새로고침해 주세요.' : state.players.length >= MAX ? '방이 가득 찼어요.' : null;
         if (reason) return send(conn, { type: 'reject', reason });
         conns.set(id, { conn, seen: Date.now() });
         state.players.push({ id, name: clean(m.name), team: smaller(), ping: null });
@@ -61,7 +62,8 @@
         p.ping = Number.isFinite(m.rtt) ? m.rtt : null;
         send(conn, { type: 'pong', t: m.t });
       }
-      if (m.type === 'team') setTeam(p, m.team);
+      else if (m.type === 'team') setTeam(p, m.team);
+      else if (on.game) on.game(m, id);
     }
     function setTeam(p, team) {
       if ((team !== 'blue' && team !== 'red') || p.team === team || count(team) >= TEAM_MAX) return;
@@ -109,7 +111,8 @@
           if (m.type === 'lobby') { state = m.state; myId = m.you; on.lobby(state, myId, false); }
           else if (m.type === 'pong') rtt = Math.round(Date.now() - m.t);
           else if (m.type === 'reject') reset(m.reason);
-          else if (m.type === 'start') on.start(m.roster, m.state);
+          else if (m.type === 'start') { state = m.state; on.start(m.roster, m.state); }
+          else if (on.game) on.game(m);
         });
         hostConn.on('close', () => reset('방장과 연결이 끊겼어요.'));
       });
@@ -141,6 +144,7 @@
       start() {
         if (!isHost || !state) return;
         const list = roster();
+        state.playing = true;
         conns.forEach(v => send(v.conn, { type: 'start', roster: list, state }));
         on.start(list, state);
       },
@@ -157,6 +161,10 @@
         if (types.includes('relay')) return '중계 서버 경유';
         return types.every(t => t === 'host') ? '같은 네트워크 직접 연결' : '직접 연결';
       },
+      toHost(m) { send(hostConn, m); },
+      broadcast(m) { conns.forEach(v => send(v.conn, m)); },
+      back() { if (isHost && state) { state.playing = false; publish(); } },
+      me: () => ({ myId, isHost }),
       leave() { reset(''); }
     };
   }

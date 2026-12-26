@@ -7,6 +7,7 @@
 
   const net = Net.create(window.Peer, {
     lobby(state, myId, isHost) {
+      if (Game.active) return;
       $('home').hidden = true;
       $('lobby').hidden = false;
       $('code').textContent = state.code;
@@ -29,12 +30,16 @@
       else $('net').textContent = '내가 방장이에요. 이 창을 닫으면 방이 사라져요.';
       status(`접속 ${state.players.length}명`);
     },
-    start(roster) {
-      const line = team => roster.filter(p => p.team === team).map(p => p.name).join(', ');
-      status(`시작 신호 도착! 파랑: ${line('blue')} / 빨강: ${line('red')}`);
+    start(roster, state) {
+      $('menu').hidden = true;
+      Game.start({ net, roster, state, ...net.me(), onExit: () => { $('menu').hidden = false; net.back(); } });
     },
+    game(m, id) { if (id) Game.fromClient(m, id); else Game.handle(m); },
+    left: id => Game.leave(id),
     warn: status,
     closed(message) {
+      Game.stop(false);
+      $('menu').hidden = false;
       $('home').hidden = false;
       $('lobby').hidden = true;
       busy(false);
@@ -49,6 +54,7 @@
     busy(true); status('접속 중…'); net.join(name(), code);
   };
   $('leave').onclick = () => net.leave();
+  addEventListener('keydown', e => { if (e.code === 'Backquote' && !Game.active && !$('lobby').hidden) net.leave(); });
   $('start').onclick = () => net.start();
   ['mode', 'stage', 'level'].forEach(k => { $(k).onchange = e => net.setting(k, e.target.value); });
   addEventListener('pagehide', () => net.leave());

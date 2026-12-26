@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>아침 골목 작전: 대전 접속 시험</title>
+<title>아침 골목 작전: 대전 데스매치</title>
 <style>
 body{margin:0;min-height:100vh;background:linear-gradient(#6fb8ee,#ffe9b8);font-family:sans-serif;color:#123}
 main{max-width:640px;margin:auto;padding:20px}
@@ -19,10 +19,37 @@ button:disabled{opacity:.4;cursor:default}
 #code{font-size:30px;letter-spacing:4px;user-select:all}
 #status{min-height:1.4em;text-align:center;font-weight:bold}
 [hidden]{display:none!important}
+#game{position:fixed;inset:0;overflow:hidden;color:#fff;user-select:none}
+#game canvas{display:block}
+#game .h{position:fixed;pointer-events:none;text-shadow:0 1px 4px #000}
+#top{left:12px;top:10px;font-size:18px}
+#map{right:10px;top:10px;border:2px solid #fff}
+#feed{right:12px;top:150px;text-align:right;line-height:1.6}
+#feed .blue,#feed .red{padding:0 8px}
+#cross{left:50%;top:50%;transform:translate(-50%,-50%);font-size:28px}
+#dot{left:calc(50% - 3px);top:calc(50% - 3px);width:6px;height:6px;border-radius:3px;background:#f22;z-index:1}
+#scope{inset:0;background:linear-gradient(#000,#000) 50% 50%/68vmin 1px no-repeat,linear-gradient(#000,#000) 50% 50%/1px 68vmin no-repeat,radial-gradient(circle,transparent 34vmin,#000 34.5vmin)}
+#hurt{inset:0;box-shadow:inset 0 0 90px #e00}
+#dir{left:50%;top:50%;opacity:0}
+#dir::after{content:"";position:absolute;left:-45px;top:-150px;width:90px;height:26px;border-top:12px solid #ff2a2a;border-radius:50%}
+#msg{left:0;right:0;top:62%;text-align:center;font-size:20px}
+#ammo{right:14px;bottom:60px;font-size:22px}
+#hp{left:50%;bottom:14px;transform:translateX(-50%) skewX(-18deg);width:min(440px,60vw);height:30px;border:2px solid #fff;background:#0b1020cc;text-align:center;line-height:30px;font-weight:bold}
+#hp i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#0c9b5a,#5dff9b)}
+#hp span{position:relative}
+#kill{left:50%;bottom:90px;transform:translateX(-50%);opacity:0;font-size:24px;padding:4px 18px;border:2px solid #ff4655;border-radius:30px;background:#200b}
+#kill.on{opacity:1}
+#panel{position:fixed;inset:0;overflow:auto;background:#123d;text-align:center;padding:20px;z-index:5}
+#guns{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;max-width:700px;margin:10px auto}
+#guns button{background:#fff;color:#123}
+#guns button.on{background:#ffd23f}
+canvas.pic{margin:0 auto 4px;width:110px;height:46px}
+#result table{margin:auto;border-collapse:collapse}
+#result td{border:1px solid #fff6;padding:4px 10px}
 </style>
 </head>
 <body>
-<main>
+<main id="menu">
 <h1>아침 골목 작전 3:3</h1>
 <p id="status"></p>
 <section id="home">
@@ -34,15 +61,30 @@ button:disabled{opacity:.4;cursor:default}
   <section>방 코드 <b id="code"></b><br><span id="net"></span></section>
   <section id="teams"></section>
   <section>
-    <label>모드 <select id="mode"><option value="bomb">폭탄 설치</option><option value="dm">데스매치</option></select></label>
+    <label>모드 <select id="mode"><option value="dm">데스매치</option><option value="bomb" disabled>폭탄 설치 (3단계)</option></select></label>
     <label>무대 <select id="stage"><option value="0">사막 유적</option><option value="1">설원 기지</option><option value="2">항구 부두</option></select></label>
     <label>AI <select id="level"><option>easy</option><option selected>medium</option><option>hard</option><option>very hard</option></select></label>
-    <p><button id="start">시작 시험</button> <button id="leave">나가기</button></p>
+    <p><button id="start">게임 시작</button> <button id="leave">나가기</button></p>
   </section>
 </div>
 </main>
+<div id="game" hidden>
+<div id="view"></div>
+<div id="scope" class="h" hidden></div><div id="hurt" class="h" hidden></div><div id="dot" class="h" hidden></div><div id="dir" class="h"></div>
+<div id="cross" class="h">+</div><div id="top" class="h"></div><div id="feed" class="h"></div><div id="msg" class="h"></div><div id="ammo" class="h"></div><div id="kill" class="h"></div>
+<div id="hp" class="h"><i></i><span></span></div>
+<canvas id="map" class="h" width="130" height="130"></canvas>
+<div id="panel"><p>WASD 이동, Shift 걷기, C 앉기, Space 점프, 마우스 왼쪽 발사, 오른쪽 줌, R 재장전, 1·2·3 무기, B 무기 메뉴, ` 나가기(방장은 대기실로)</p><div id="result"></div><div id="guns"></div><button id="close">무기 선택 완료</button></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="core.js"></script>
+<script src="maps.js"></script>
+<script src="weapons.js"></script>
+<script src="chars.js"></script>
+<script src="rules.js"></script>
 <script src="net.js"></script>
+<script src="game.js"></script>
 <script src="ui.js"></script>
 </body>
 </html>
